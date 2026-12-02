@@ -7,6 +7,7 @@ use laravel::http::client::{self, Attachment, Response};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 use tokio::time::Instant;
 
@@ -71,7 +72,7 @@ struct Inner {
     kept_for: Duration,
     store: Option<String>,
     /// Tells this company's kept answers from another's, without the token itself.
-    company: u64,
+    company: String,
     /// When the next request may be sent. bexio counts requests per company and minute, and
     /// bans clients that keep asking after it said to stop.
     resume_at: Mutex<Instant>,
@@ -230,14 +231,14 @@ impl Bexio {
         let asked = format!("{path}?{query:?}|{:?}", self.0.language);
 
         format!(
-            "bexio:{:x}:{generation}:{:x}",
+            "bexio:{}:{generation}:{}",
             self.0.company,
             fingerprint(&asked)
         )
     }
 
     fn generation_key(&self) -> String {
-        format!("bexio:{:x}:generation", self.0.company)
+        format!("bexio:{}:generation", self.0.company)
     }
 
     async fn forget_everything(&self) {
@@ -384,12 +385,13 @@ impl Bexio {
     }
 }
 
-/// FNV-1a: a cache key must stay the same across restarts and Rust versions, which the
-/// standard library's hasher doesn't promise.
-fn fingerprint(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-    })
+/// SHA-256, so nobody who chooses what is asked can aim at the kept answer of another
+/// question, or of another company.
+fn fingerprint(text: &str) -> String {
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn body_of(body: &impl Serialize) -> Result<Payload<'static>> {

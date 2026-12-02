@@ -77,10 +77,14 @@ pub(crate) fn register() {
         .optional_number("limit", "How many results at most. 50 when left out.")
         .handle(|arguments| async move {
             let path = arguments["path"].as_str().unwrap_or_default();
-            if !path.ends_with("/search") {
+            // The tool is offered to agents that may only read, and a search is a POST. So the
+            // operation itself has to be a search, not only a path that ends like one.
+            if !known("POST", path)?.path.ends_with("/search") {
                 return Err("The path of a search ends with `/search`. bexio_operations lists them.".to_owned());
             }
-            known("POST", path)?;
+            if !arguments["criteria"].is_array() {
+                return Err("`criteria` is a list of conditions.".to_owned());
+            }
             let limit = arguments["limit"].as_u64().map_or(DEFAULT_LIMIT.to_owned(), |limit| limit.to_string());
 
             let bexio = crate::client().await.map_err(|error| error.to_string())?;
@@ -147,9 +151,18 @@ fn operations(search: &str) -> Value {
     })
 }
 
-/// Only what bexio documents is sent, so an agent can't be talked into asking for anything else.
-fn known(method: &str, path: &str) -> Result<(), String> {
-    let path = path.split('?').next().unwrap_or_default();
+/// The documented operation a method and a path are. Only what bexio documents is sent, so an
+/// agent can't be talked into asking for anything else: the path is taken as it is, without a
+/// query, and each ID must be one plain segment.
+fn known(method: &str, path: &str) -> Result<&'static Operation, String> {
+    let plain = |segment: &str| {
+        !segment.is_empty()
+            && segment != "."
+            && segment != ".."
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+    };
     let fits = |operation: &&Operation| {
         let (template, asked): (Vec<&str>, Vec<&str>) = (
             operation.path.split('/').collect(),
@@ -160,18 +173,18 @@ fn known(method: &str, path: &str) -> Result<(), String> {
             && template.len() == asked.len()
             && template.iter().zip(&asked).all(|(expected, given)| {
                 match expected.starts_with('{') {
-                    true => !given.is_empty() && !given.starts_with('{') && *given != "..",
+                    true => plain(given),
                     false => expected == given,
                 }
             })
     };
 
-    match OPERATIONS.iter().find(fits) {
-        Some(_) => Ok(()),
-        None => Err(format!(
-            "bexio has no operation `{method} {path}`. bexio_operations lists what there is; fill in the IDs in the path."
-        )),
-    }
+    OPERATIONS.iter().find(fits).ok_or_else(|| {
+        format!(
+            "bexio has no operation `{method} {path}`. bexio_operations lists what there is; fill in the IDs in the \
+             path, and pass query parameters separately."
+        )
+    })
 }
 
 fn pairs(query: &Value) -> Vec<(String, String)> {
@@ -202,7 +215,18 @@ mod tests {
     #[test]
     fn only_documented_operations_are_known() {
         assert!(known("GET", "/2.0/contact").is_ok());
-        assert!(known("GET", "/2.0/contact/12?show_archived=true").is_ok());
+        assert!(
+            known("GET", "/2.0/contact/12?show_archived=true").is_err(),
+            "a query is passed separately"
+        );
+        assert!(known("POST", "/2.0/contact?x=/search").is_err());
+        assert!(known("POST", "/2.0/contact#/search").is_err());
+        assert!(known("GET", "/2.0/contact/../kb_invoice").is_err());
+        assert!(known("GET", "/2.0/contact/12%2F..").is_err());
+        assert!(
+            known("POST", "/2.0/contact/search")
+                .is_ok_and(|operation| operation.path.ends_with("/search"))
+        );
         assert!(known("DELETE", "/2.0/contact/12").is_ok());
         assert!(
             known("GET", "/2.0/contact/{contact_id}").is_err(),

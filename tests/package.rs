@@ -582,3 +582,33 @@ async fn a_handler_uses_the_client_and_its_errors_with_a_question_mark(app: Appl
         .assert_ok()
         .assert_see("Meyer AG");
 }
+
+#[laravel::test(app = with_agents)]
+async fn an_agent_that_may_only_read_can_not_write_through_a_search(app: Application) {
+    let http = client::fake().with("*", json!({ "id": 1 }));
+    let contact = json!({ "name_1": "Planted", "contact_type_id": 1, "user_id": 1, "owner_id": 1 });
+
+    for path in [
+        "/2.0/contact?x=/search",
+        "/2.0/contact#/search",
+        "/2.0/contact",
+        "/2.0/kb_invoice/1/payment?/search",
+    ] {
+        let answer = tool(
+            &app,
+            "bexio_search",
+            json!({ "path": path, "criteria": contact }),
+        )
+        .await;
+        assert_eq!(answer["result"]["isError"], true, "{path}");
+    }
+    let no_list = tool(
+        &app,
+        "bexio_search",
+        json!({ "path": "/2.0/contact/search", "criteria": contact }),
+    )
+    .await;
+    assert_eq!(no_list["result"]["isError"], true);
+
+    http.assert_nothing_sent();
+}
