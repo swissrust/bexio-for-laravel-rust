@@ -61,6 +61,23 @@ async fn the_configured_client_sends_the_token_and_the_language(_app: Applicatio
     });
 }
 
+#[laravel::test(app = create)]
+async fn an_id_stays_one_part_of_the_path_whatever_it_holds(_app: Application) {
+    let http = client::fake().with("*", json!({}));
+    let bexio = Bexio::with_token("t");
+
+    let _ = bexio.bills().delete("x/../../../../2.0/contact/12").await;
+    http.assert_sent(|request| {
+        request.method().as_str() == "DELETE"
+            && request.url()
+                == "https://api.bexio.com/4.0/purchase/bills/x%2F..%2F..%2F..%2F..%2F2.0%2Fcontact%2F12"
+    });
+
+    let error = bexio.bills().delete("..").await.expect_err("no request");
+    assert!(matches!(error, bexio::Error::Invalid(_)), "{error}");
+    http.assert_sent_count(1);
+}
+
 #[laravel::test(app = without_token)]
 async fn without_a_token_there_is_no_configured_client(_app: Application) {
     let http = client::fake();

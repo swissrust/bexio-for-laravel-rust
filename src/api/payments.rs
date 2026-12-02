@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, Success, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,10 @@ impl Payments {
     ///
     /// Scopes: `bank_payment_show`.
     pub async fn show(&self, payment_id: &str) -> Result<Payment> {
-        let path = format!("/4.0/banking/payments/{payment_id}");
+        let path = format!(
+            "/4.0/banking/payments/{payment_id}",
+            payment_id = segment(payment_id)
+        );
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await
@@ -67,7 +70,10 @@ impl Payments {
     ///
     /// Scopes: `bank_payment_edit`.
     pub async fn update(&self, payment_id: &str, body: &Value) -> Result<Payment> {
-        let path = format!("/4.0/banking/payments/{payment_id}");
+        let path = format!(
+            "/4.0/banking/payments/{payment_id}",
+            payment_id = segment(payment_id)
+        );
         self.bexio
             .json(Method::PUT, &path, &[], json_payload(body)?)
             .await
@@ -81,7 +87,10 @@ impl Payments {
     ///
     /// Scopes: `bank_payment_edit`.
     pub async fn delete(&self, payment_id: &str) -> Result<Success> {
-        let path = format!("/4.0/banking/payments/{payment_id}");
+        let path = format!(
+            "/4.0/banking/payments/{payment_id}",
+            payment_id = segment(payment_id)
+        );
         self.bexio
             .json(Method::DELETE, &path, &[], Payload::None)
             .await
@@ -95,7 +104,10 @@ impl Payments {
     ///
     /// Scopes: `bank_payment_edit`.
     pub async fn cancel(&self, payment_id: &str) -> Result<CancelAnswer> {
-        let path = format!("/4.0/banking/payments/{payment_id}/cancel");
+        let path = format!(
+            "/4.0/banking/payments/{payment_id}/cancel",
+            payment_id = segment(payment_id)
+        );
         self.bexio
             .json(Method::POST, &path, &[], Payload::None)
             .await

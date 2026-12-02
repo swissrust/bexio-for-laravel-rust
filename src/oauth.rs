@@ -148,7 +148,12 @@ async fn token(config: &BexioConfig, mut form: Vec<(&'static str, String)>) -> R
         })));
     }
 
-    answer.json().map_err(Error::from)
+    // Read from the text, so an answer that doesn't fit is reported without its beginning,
+    // which would be the access token.
+    serde_json::from_str(&answer.text()).map_err(|source| Error::Decode {
+        request: "POST the token".to_owned(),
+        source,
+    })
 }
 
 fn required<'a>(value: &'a Option<String>, variable: &str) -> Result<&'a str> {

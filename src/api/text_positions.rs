@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, Success, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -33,7 +33,10 @@ impl TextPositions {
         document_id: i64,
         params: &ListParams,
     ) -> Result<Vec<TextPosition>> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/kb_position_text");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_text",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::GET, &path, &params.to_query(), Payload::None)
             .await
@@ -77,7 +80,10 @@ impl TextPositions {
         document_id: i64,
         body: &TextPositionInput,
     ) -> Result<TextPosition> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/kb_position_text");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_text",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::POST, &path, &[], json_payload(body)?)
             .await
@@ -96,7 +102,10 @@ impl TextPositions {
         document_id: i64,
         position_id: i64,
     ) -> Result<TextPosition> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/kb_position_text/{position_id}");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_text/{position_id}",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await
@@ -116,7 +125,10 @@ impl TextPositions {
         position_id: i64,
         body: &TextPositionInput,
     ) -> Result<TextPosition> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/kb_position_text/{position_id}");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_text/{position_id}",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::POST, &path, &[], json_payload(body)?)
             .await
@@ -135,7 +147,10 @@ impl TextPositions {
         document_id: i64,
         position_id: i64,
     ) -> Result<Success> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/kb_position_text/{position_id}");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_text/{position_id}",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::DELETE, &path, &[], Payload::None)
             .await

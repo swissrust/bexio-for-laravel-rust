@@ -23,6 +23,9 @@ pub enum Error {
         /// What didn't fit.
         source: serde_json::Error,
     },
+    /// The call wasn't sent, because what it was given can't make the request it stands for,
+    /// such as `..` for an ID.
+    Invalid(String),
     /// The package isn't set up for what was asked, such as a missing token.
     Setup(String),
 }
@@ -92,7 +95,7 @@ impl fmt::Display for Error {
                     "bexio's answer to {request} wasn't what its documentation says: {source}"
                 )
             }
-            Self::Setup(problem) => formatter.write_str(problem),
+            Self::Setup(problem) | Self::Invalid(problem) => formatter.write_str(problem),
         }
     }
 }

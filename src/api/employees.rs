@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,10 @@ impl Employees {
     ///
     /// Scopes: `payroll_employee_show`.
     pub async fn show(&self, employee_id: &str, params: &ShowParams) -> Result<Employee> {
-        let path = format!("/4.0/payroll/employees/{employee_id}");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}",
+            employee_id = segment(employee_id)
+        );
         self.bexio
             .json(Method::GET, &path, &params.to_query(), Payload::None)
             .await
@@ -59,7 +62,10 @@ impl Employees {
     ///
     /// Scopes: `payroll_employee_edit`.
     pub async fn update(&self, employee_id: &str, body: &EmployeeInput) -> Result<()> {
-        let path = format!("/4.0/payroll/employees/{employee_id}");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}",
+            employee_id = segment(employee_id)
+        );
         self.bexio
             .json::<serde_json::Value>(Method::PATCH, &path, &[], json_payload(body)?)
             .await?;

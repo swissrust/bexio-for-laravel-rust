@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, Success, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -33,7 +33,10 @@ impl PagebreakPositions {
         document_id: i64,
         params: &ListParams,
     ) -> Result<Vec<PagebreakPosition>> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::GET, &path, &params.to_query(), Payload::None)
             .await
@@ -77,7 +80,10 @@ impl PagebreakPositions {
         document_id: i64,
         body: &PagebreakPositionInput,
     ) -> Result<PagebreakPosition> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::POST, &path, &[], json_payload(body)?)
             .await
@@ -96,8 +102,10 @@ impl PagebreakPositions {
         document_id: i64,
         position_id: i64,
     ) -> Result<PagebreakPosition> {
-        let path =
-            format!("/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak/{position_id}");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak/{position_id}",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await
@@ -117,8 +125,10 @@ impl PagebreakPositions {
         position_id: i64,
         body: &PagebreakPositionInput,
     ) -> Result<PagebreakPosition> {
-        let path =
-            format!("/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak/{position_id}");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak/{position_id}",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::POST, &path, &[], json_payload(body)?)
             .await
@@ -137,8 +147,10 @@ impl PagebreakPositions {
         document_id: i64,
         position_id: i64,
     ) -> Result<Success> {
-        let path =
-            format!("/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak/{position_id}");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/kb_position_pagebreak/{position_id}",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::DELETE, &path, &[], Payload::None)
             .await

@@ -176,7 +176,7 @@ class Spec:
                     continue
                 operation = dict(item[verb])
                 operation["verb"] = verb.upper()
-                operation["path"] = path
+                operation["path"] = plain(path, "path", r"(/[A-Za-z0-9_.{}\-]+)+")
                 parameters = {}
                 for parameter in shared + operation.get("parameters", []):
                     parameter = self.resolve(parameter)
@@ -196,6 +196,15 @@ def kind_of(schema):
     if declared in ("array", "string", "integer", "number", "boolean"):
         return declared
     return "any"
+
+
+def plain(text, what, allowed=r"[A-Za-z0-9_.\- ]+"):
+    """The description is downloaded, and what it says ends up in Rust source. Anything written
+    into a string, an attribute or a comment as it is has to be made of harmless characters,
+    or nothing is generated."""
+    if not re.fullmatch(allowed, str(text)):
+        sys.exit(f"The description holds a {what} that can't be written into source: {text!r}")
+    return text
 
 
 def one_line(text, limit=400):
@@ -335,12 +344,12 @@ class Module:
         for field, original, rust, must, property_schema in fields:
             lines = [one_line(property_schema.get("description")) or f"`{original}`."]
             if property_schema.get("enum"):
-                values = ", ".join(f"`{value}`" for value in property_schema["enum"][:20] if value is not None)
+                values = ", ".join(f"`{value}`" for value in map(one_line, map(str, property_schema["enum"][:20])) if value != "None")
                 lines += ["", f"One of: {values}."]
             if property_schema.get("deprecated"):
                 lines += ["", "Deprecated by bexio."]
             out += doc(lines, "    ")
-            rename = f'rename = "{original}", ' if field != original else ""
+            rename = f'rename = "{plain(original, "property name")}", ' if field != original else ""
             if answer:
                 reader = LENIENT.get(rust, "nested")
                 out += f'    #[serde({rename}default, deserialize_with = "lenient::{reader}")]\n'
@@ -380,7 +389,7 @@ class Module:
         title = pascal(name)
         arguments, calls, samples = [], [], []
 
-        path_format, path_arguments = path, []
+        path_format, path_arguments, encoded = path, [], []
         for parameter in operation["parameters"]:
             if parameter.get("in") != "path":
                 continue
@@ -391,10 +400,12 @@ class Module:
                 samples.append("1")
             else:
                 arguments.append(f"{argument}: &str")
+                encoded.append(argument)
                 samples.append(rust_string(str((schema.get("enum") or ["sample"])[0])))
             path_format = path_format.replace("{" + parameter["name"] + "}", "{" + argument + "}")
             path_arguments.append(argument)
-        path_expression = f'format!("{path_format}")' if path_arguments else f'"{path}".to_owned()'
+        named = "".join(f", {argument} = segment({argument})" for argument in encoded)
+        path_expression = f'format!("{path_format}"{named})' if path_arguments else f'"{path}".to_owned()'
 
         payload = "Payload::None"
         content = self.spec.resolve(operation.get("requestBody", {})).get("content", {})
@@ -404,7 +415,7 @@ class Module:
             self.uses_upload = True
             arguments.append("file: &Upload")
             samples.append('&Upload::new("sample.pdf", b"sample".to_vec())')
-            payload = f'Payload::File("{field}", file)'
+            payload = f'Payload::File("{plain(field, "field name")}", file)'
         elif "application/json" in content:
             schema = self.spec.flattened(content["application/json"].get("schema", {}))
             kind = kind_of(schema)
@@ -450,14 +461,14 @@ class Module:
 
         returns, reader, example = self.answer_of(operation, name)
 
-        lines = [one_line(operation.get("summary")) or f"`{operation['operationId']}`."]
+        lines = [one_line(operation.get("summary")) or f"`{one_line(operation['operationId'])}`."]
         description = one_line(operation.get("description"), 600)
         if description and description != lines[0]:
             lines += ["", description]
         lines += ["", f"`{verb} {path}`"]
         scopes = sorted({scope for entry in operation.get("security", []) for scope in entry.get("bearerAuth", [])})
         if scopes:
-            lines += ["", "Scopes: " + ", ".join(f"`{scope}`" for scope in scopes) + "."]
+            lines += ["", "Scopes: " + ", ".join(f"`{scope}`" for scope in map(one_line, scopes)) + "."]
         if operation.get("deprecated"):
             lines += ["", "Deprecated by bexio."]
 
@@ -538,7 +549,7 @@ class Module:
         for field, original, rust, parameter, schema in fields:
             lines = [one_line(parameter.get("description")) or f"`{original}`."]
             if schema.get("enum"):
-                lines += ["", "One of: " + ", ".join(f"`{value}`" for value in schema["enum"][:20]) + "."]
+                lines += ["", "One of: " + ", ".join(f"`{one_line(str(value))}`" for value in schema["enum"][:20]) + "."]
             out += doc(lines, "    ") + f"    pub {field}: Option<{rust}>,\n"
             if rust == "Vec<String>":
                 pushes += (
@@ -623,7 +634,7 @@ class Module:
             crate_uses.append("Success")
         if self.uses_upload:
             crate_uses.append("Upload")
-        uses.append("use crate::client::{Payload, json_payload};")
+        uses.append("use crate::client::{Payload, json_payload, segment};")
         uses.append("use crate::{" + ", ".join(sorted(crate_uses)) + "};")
 
         out = f"//! {self.tag}.\n//!\n//! Written by `tools/generate.py` from bexio's API description. Don't edit it by hand.\n\n"
@@ -660,7 +671,7 @@ def main():
 
     modules, manifest = {}, []
     for operation in spec.operations():
-        tag = (operation.get("tags") or ["Other"])[0]
+        tag = plain((operation.get("tags") or ["Other"])[0], "tag", r"[A-Za-z0-9_.&,()/\- ]+")
         modules.setdefault(tag, {"module": Module(spec, tag), "operations": []})["operations"].append(operation)
 
     for tag, entry in modules.items():

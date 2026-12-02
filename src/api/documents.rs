@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -30,7 +30,10 @@ impl Documents {
         year: i64,
         month: i64,
     ) -> Result<DownloadSalaryCertificateAnswer> {
-        let path = format!("/4.0/payroll/employees/{employee_id}/paystub-pdf/{year}/{month}");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}/paystub-pdf/{year}/{month}",
+            employee_id = segment(employee_id)
+        );
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await
@@ -47,8 +50,10 @@ impl Documents {
         year: i64,
         month: i64,
     ) -> Result<Vec<u8>> {
-        let path =
-            format!("/4.0/payroll/employees/{employee_id}/paystub-pdf-download/{year}/{month}");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}/paystub-pdf-download/{year}/{month}",
+            employee_id = segment(employee_id)
+        );
         self.bexio
             .bytes(Method::GET, &path, &[], Payload::None)
             .await

@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,7 @@ impl OutgoingPaymentApi {
     ///
     /// Scopes: `contact_show`, `openid`.
     pub async fn show(&self, id: &str) -> Result<OutgoingPayment> {
-        let path = format!("/4.0/purchase/outgoing-payments/{id}");
+        let path = format!("/4.0/purchase/outgoing-payments/{id}", id = segment(id));
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await
@@ -79,7 +79,7 @@ impl OutgoingPaymentApi {
     ///
     /// Scopes: `contact_show`, `kb_bill_show`, `openid`.
     pub async fn delete(&self, id: &str) -> Result<()> {
-        let path = format!("/4.0/purchase/outgoing-payments/{id}");
+        let path = format!("/4.0/purchase/outgoing-payments/{id}", id = segment(id));
         self.bexio
             .json::<serde_json::Value>(Method::DELETE, &path, &[], Payload::None)
             .await?;

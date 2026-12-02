@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,7 @@ impl Expenses {
     ///
     /// Scopes: `contact_show`, `openid`.
     pub async fn show(&self, id: &str) -> Result<Expense> {
-        let path = format!("/4.0/expenses/{id}");
+        let path = format!("/4.0/expenses/{id}", id = segment(id));
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await
@@ -67,7 +67,7 @@ impl Expenses {
     ///
     /// Scopes: `contact_show`, `openid`.
     pub async fn update(&self, id: &str, body: &ExpenseUpdate) -> Result<Expense> {
-        let path = format!("/4.0/expenses/{id}");
+        let path = format!("/4.0/expenses/{id}", id = segment(id));
         self.bexio
             .json(Method::PUT, &path, &[], json_payload(body)?)
             .await
@@ -81,7 +81,7 @@ impl Expenses {
     ///
     /// Scopes: `contact_show`, `openid`.
     pub async fn delete(&self, id: &str) -> Result<()> {
-        let path = format!("/4.0/expenses/{id}");
+        let path = format!("/4.0/expenses/{id}", id = segment(id));
         self.bexio
             .json::<serde_json::Value>(Method::DELETE, &path, &[], Payload::None)
             .await?;
@@ -96,7 +96,11 @@ impl Expenses {
     ///
     /// Scopes: `contact_show`, `openid`.
     pub async fn update_booking_status(&self, id: &str, status: &str) -> Result<BookingStatus> {
-        let path = format!("/4.0/expenses/{id}/bookings/{status}");
+        let path = format!(
+            "/4.0/expenses/{id}/bookings/{status}",
+            id = segment(id),
+            status = segment(status)
+        );
         self.bexio
             .json(Method::PUT, &path, &[], Payload::None)
             .await
@@ -110,7 +114,7 @@ impl Expenses {
     ///
     /// Scopes: `contact_show`, `openid`.
     pub async fn run_action(&self, id: &str, body: &RunActionBody) -> Result<RunActionAnswer> {
-        let path = format!("/4.0/expenses/{id}/actions");
+        let path = format!("/4.0/expenses/{id}/actions", id = segment(id));
         self.bexio
             .json(Method::POST, &path, &[], json_payload(body)?)
             .await

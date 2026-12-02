@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -23,7 +23,10 @@ impl Absences {
     ///
     /// Scopes: `payroll_absence_show`.
     pub async fn list(&self, employee_id: &str, params: &ListParams) -> Result<AbsenceList> {
-        let path = format!("/4.0/payroll/employees/{employee_id}/absences");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}/absences",
+            employee_id = segment(employee_id)
+        );
         self.bexio
             .json(Method::GET, &path, &params.to_query(), Payload::None)
             .await
@@ -35,7 +38,10 @@ impl Absences {
     ///
     /// Scopes: `payroll_absence_edit`.
     pub async fn create(&self, employee_id: &str, body: &AbsenceInput) -> Result<Absence> {
-        let path = format!("/4.0/payroll/employees/{employee_id}/absences");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}/absences",
+            employee_id = segment(employee_id)
+        );
         self.bexio
             .json(Method::POST, &path, &[], json_payload(body)?)
             .await
@@ -47,7 +53,11 @@ impl Absences {
     ///
     /// Scopes: `payroll_absence_show`.
     pub async fn show(&self, employee_id: &str, absence_id: &str) -> Result<Absence> {
-        let path = format!("/4.0/payroll/employees/{employee_id}/absences/{absence_id}");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}/absences/{absence_id}",
+            employee_id = segment(employee_id),
+            absence_id = segment(absence_id)
+        );
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await
@@ -64,7 +74,11 @@ impl Absences {
         absence_id: &str,
         body: &AbsenceUpdate,
     ) -> Result<()> {
-        let path = format!("/4.0/payroll/employees/{employee_id}/absences/{absence_id}");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}/absences/{absence_id}",
+            employee_id = segment(employee_id),
+            absence_id = segment(absence_id)
+        );
         self.bexio
             .json::<serde_json::Value>(Method::PUT, &path, &[], json_payload(body)?)
             .await?;
@@ -77,7 +91,11 @@ impl Absences {
     ///
     /// Scopes: `payroll_absence_edit`.
     pub async fn delete(&self, employee_id: &str, absence_id: &str) -> Result<()> {
-        let path = format!("/4.0/payroll/employees/{employee_id}/absences/{absence_id}");
+        let path = format!(
+            "/4.0/payroll/employees/{employee_id}/absences/{absence_id}",
+            employee_id = segment(employee_id),
+            absence_id = segment(absence_id)
+        );
         self.bexio
             .json::<serde_json::Value>(Method::DELETE, &path, &[], Payload::None)
             .await?;

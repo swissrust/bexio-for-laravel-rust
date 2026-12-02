@@ -300,6 +300,12 @@ impl Bexio {
         query: &[(String, String)],
         payload: Payload<'_>,
     ) -> Result<Response> {
+        if !stays_in_place(path) {
+            return Err(Error::Invalid(format!(
+                "{method} {path} wasn't sent: its path holds an empty part, `.` or `..`, which would make it another request."
+            )));
+        }
+
         let mut answer = self.attempt(&method, path, query, &payload).await?;
 
         if answer.status() == 429 {
@@ -378,7 +384,8 @@ impl Bexio {
             let seconds = header("ratelimit-reset")
                 .or_else(|| header("retry-after"))
                 .unwrap_or(1);
-            *resume_at = Instant::now() + Duration::from_secs(seconds);
+            // Capped, because the answer names the wait: a year would lock the client for good.
+            *resume_at = Instant::now() + Duration::from_secs(seconds.min(LONGEST_WAIT));
         }
 
         Ok(answer)
@@ -407,4 +414,33 @@ fn body_of(body: &impl Serialize) -> Result<Payload<'static>> {
 /// Used by the generated methods.
 pub(crate) fn json_payload(body: &impl Serialize) -> Result<Payload<'static>> {
     body_of(body)
+}
+/// The longest wait an answer of bexio's can ask for, in seconds.
+const LONGEST_WAIT: u64 = 3600;
+
+/// Whether a path is the request it looks like. A URL drops an empty segment, `.`, and `..`,
+/// so with any of them it is a request for something else. IDs are encoded before they get
+/// here, so this only ever catches a whole ID of dots, or a path written by hand.
+fn stays_in_place(path: &str) -> bool {
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+
+    !path.contains('\\')
+        && path.trim_start_matches('/').split('/').all(|segment| {
+            !matches!(
+                segment.to_ascii_lowercase().as_str(),
+                "" | "." | ".." | "%2e" | "%2e%2e" | ".%2e" | "%2e."
+            )
+        })
+}
+
+/// Writes an ID into a path so that it stays one segment, whatever it holds.
+pub(crate) fn segment(id: &str) -> String {
+    id.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                char::from(byte).to_string()
+            }
+            byte => format!("%{byte:02X}"),
+        })
+        .collect()
 }

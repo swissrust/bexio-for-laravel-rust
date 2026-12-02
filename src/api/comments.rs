@@ -4,7 +4,7 @@
 
 #![allow(clippy::too_many_arguments, unused_imports)]
 
-use crate::client::{Payload, json_payload};
+use crate::client::{Payload, json_payload, segment};
 use crate::{Bexio, Result, lenient};
 use laravel::http::Method;
 use serde::{Deserialize, Serialize};
@@ -33,7 +33,10 @@ impl Comments {
         document_id: i64,
         params: &ListParams,
     ) -> Result<Vec<Comment>> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/comment");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/comment",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::GET, &path, &params.to_query(), Payload::None)
             .await
@@ -77,7 +80,10 @@ impl Comments {
         document_id: i64,
         body: &CommentInput,
     ) -> Result<Comment> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/comment");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/comment",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::POST, &path, &[], json_payload(body)?)
             .await
@@ -96,7 +102,10 @@ impl Comments {
         document_id: i64,
         comment_id: i64,
     ) -> Result<Comment> {
-        let path = format!("/2.0/{kb_document_type}/{document_id}/comment/{comment_id}");
+        let path = format!(
+            "/2.0/{kb_document_type}/{document_id}/comment/{comment_id}",
+            kb_document_type = segment(kb_document_type)
+        );
         self.bexio
             .json(Method::GET, &path, &[], Payload::None)
             .await

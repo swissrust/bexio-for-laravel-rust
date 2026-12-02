@@ -1,7 +1,7 @@
 use laravel::config::Section;
 
 /// The package's configuration, read from the `BEXIO_*` environment variables.
-#[derive(Debug, Clone, Section)]
+#[derive(Clone, Section)]
 pub struct BexioConfig {
     /// The access token [`crate::client`] uses: a personal access token from
     /// <https://developer.bexio.com/pat>, for an application that works with one company.
@@ -44,4 +44,13 @@ pub struct BexioConfig {
     /// The address of bexio's identity provider.
     #[env("BEXIO_AUTH_URL", default = "https://auth.bexio.com/realms/bexio".to_owned())]
     pub auth_url: String,
+}
+
+/// The configuration holds secrets, so its debug form names none of its values.
+impl std::fmt::Debug for BexioConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BexioConfig")
+            .finish_non_exhaustive()
+    }
 }
