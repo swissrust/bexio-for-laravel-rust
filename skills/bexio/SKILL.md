@@ -88,4 +88,4 @@ http.assert_sent(|request| request.url().contains("/2.0/contact"));
 
 ## Agents
 
-With `mcp-for-laravel-rust` registered, agents get `bexio_operations`, `bexio_get`, `bexio_search`, and with `MCP_ALLOW_WRITES=true`, `bexio_write`.
+With `mcp-for-laravel-rust` registered and `BEXIO_MCP=true`, agents get `bexio_operations`, `bexio_get`, `bexio_search`, and with `MCP_ALLOW_WRITES=true`, `bexio_write`.

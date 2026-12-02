@@ -10,5 +10,5 @@
 - `BEXIO_CACHE_SECONDS` keeps what was read; a change through the package discards it, and `fresh()` skips it.
 - `bexio::oauth` has the authorization code flow and token refresh.
 - `bexio:check` checks the connection.
-- Tools for AI agents through `mcp-for-laravel-rust`: `bexio_operations`, `bexio_get`, `bexio_search`, `bexio_write`.
+- Tools for AI agents through `mcp-for-laravel-rust`: `bexio_operations`, `bexio_get`, `bexio_search`, `bexio_write`. They are off until `BEXIO_MCP=true`.
 - An agent skill, installed by `mcp:install`.

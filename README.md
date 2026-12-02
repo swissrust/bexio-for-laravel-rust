@@ -263,6 +263,12 @@ cargo add mcp-for-laravel-rust
 laravel mcp:install
 ```
 
+```ini
+BEXIO_MCP=true
+```
+
+The tools are off until you set `BEXIO_MCP=true`: your bexio holds your customers and your books, and that is nothing an agent should reach by accident.
+
 ```
 > Which invoices over 5000 francs are still open?
 
@@ -290,6 +296,7 @@ The tools use `BEXIO_TOKEN` and only send what bexio documents. Lists are cut to
 | `BEXIO_MAX_WAIT_SECONDS` | `60` | How long a request waits for the rate limit before it fails |
 | `BEXIO_CACHE_SECONDS` | `0` | How long what was read is kept. `0` keeps nothing. |
 | `BEXIO_CACHE_STORE` | | The cache store, instead of the default one |
+| `BEXIO_MCP` | `false` | Whether AI agents get the bexio tools |
 | `BEXIO_CLIENT_ID` | | The OAuth app's client ID |
 | `BEXIO_CLIENT_SECRET` | | The OAuth app's client secret |
 | `BEXIO_REDIRECT_URL` | | Where bexio sends a person back to |

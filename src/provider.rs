@@ -24,10 +24,12 @@ impl ServiceProvider for BexioServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         app.discover(env!("CARGO_CRATE_NAME"));
-        crate::tools::register();
         mcp::skill("bexio", include_str!("../skills/bexio/SKILL.md"));
 
         let config = app.config().section::<BexioConfig>().clone();
+        if config.mcp {
+            crate::tools::register();
+        }
 
         if let Some(token) = config
             .token

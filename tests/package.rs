@@ -423,7 +423,8 @@ fn with_agents() -> Application {
                 "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
             ),
             ("BEXIO_TOKEN", "secret"),
-            ("MCP_TOKEN", "agent"),
+            ("MCP_TOKEN", "agent-agent-agent-agent-agent-agent"),
+            ("BEXIO_MCP", "true"),
         ])
         .with_providers(|providers| {
             providers.add(BexioServiceProvider);
@@ -435,7 +436,7 @@ fn with_agents() -> Application {
 async fn tool(app: &Application, name: &str, arguments: serde_json::Value) -> serde_json::Value {
     let answer: serde_json::Value = app
         .post("/api/mcp")
-        .header("authorization", "Bearer agent")
+        .header("authorization", "Bearer agent-agent-agent-agent-agent-agent")
         .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": name, "arguments": arguments } }))
         .await
         .assert_ok()

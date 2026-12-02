@@ -27,6 +27,10 @@ pub struct BexioConfig {
     /// The cache store to keep it in, instead of the default one.
     #[env("BEXIO_CACHE_STORE")]
     pub cache_store: Option<String>,
+    /// Whether AI agents get tools to read your bexio, through the application's MCP server.
+    /// Off unless you turn it on: your bexio holds your customers and your books.
+    #[env("BEXIO_MCP", default = false)]
+    pub mcp: bool,
     /// The client ID of your app on <https://developer.bexio.com>, for the OAuth flow.
     #[env("BEXIO_CLIENT_ID")]
     pub client_id: Option<String>,
