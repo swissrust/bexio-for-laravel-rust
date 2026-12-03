@@ -6,26 +6,56 @@
 
 The whole [bexio](https://www.bexio.com) API for [Laravel for Rust](https://laravel.com/rust) applications. Every one of its 310 operations is a typed method: contacts, quotes, orders, invoices, accounting, banking, purchase, projects, timesheets, payroll, and files.
 
+Your application takes orders, tracks hours, or signs up customers, and the books are kept in bexio. A new customer should become a contact there, a finished job an invoice, and your dashboard should show what is still owed. bexio's API can do all of it. By hand, you write the paging, look up names like `kb_item_status_id` and `name_1`, find out that an ID documented as `12` arrives as `"12"`, and get banned for asking again after a `429`.
+
+With the package, the open invoices of a customer are one call:
+
 ```rust
 use bexio::Search;
 
 let bexio = bexio::client().await?;
 
-let contacts = bexio.contacts().list_all(&Default::default()).await?;
-
-let meyers = bexio
-    .contacts()
-    .search(&Search::new().like("name_1", "Meyer"), &Default::default())
+// Contact 14, status 8 (pending). Every page, not only the first 500.
+let open = bexio
+    .invoices()
+    .search_all(&Search::new().equal("contact_id", 14).equal("kb_item_status_id", 8), &Default::default())
     .await?;
 
-let invoice = bexio.invoices().show(42).await?;
-bexio.invoices().issue(42).await?;
+for invoice in &open {
+    println!(
+        "{} {} due {}",
+        invoice.document_nr.as_deref().unwrap_or_default(),
+        invoice.total_remaining_payments.as_deref().unwrap_or_default(),
+        invoice.is_valid_to.as_deref().unwrap_or_default(),
+    );
+}
 ```
 
+```
+RE-00042 1250.000000 due 2026-12-31
+RE-00057 480.500000 due 2027-01-15
+```
+
+Writing is as short. This turns a draft into an invoice the customer owes:
+
+```rust
+bexio.invoices().issue(43).await?;
+```
+
+What you get over calling the API yourself:
+
 - **Complete.** The methods are generated from bexio's own API description, so none is missing. [docs/operations.md](docs/operations.md) lists them all.
+- **Checked by the compiler.** A field is `invoice.total_remaining_payments`, not a key in a JSON object that you spelled from memory.
 - **Kind to the rate limit.** Requests leave one after the other and wait when the limit is used up. bexio bans clients that keep asking after a `429`; this one doesn't.
 - **Forgiving.** bexio sends `"12"` where it documents `12`, and fields it doesn't document at all. Answers are read either way, and nothing is lost.
-- **Ready for agents.** Claude Code can query your bexio through the application's MCP server.
+- **Every page.** `list_all` and `search_all` ask page after page until they have everything.
+- **Ready for agents.** Claude Code can query your bexio through the application's MCP server: "Which invoices over 5000 francs are still open?"
+
+What it is not:
+
+- It doesn't keep a copy of bexio in your database. Every call asks bexio, unless you turn on the [cache](#cache).
+- It doesn't tell you when something changes in bexio. The API description the package is generated from has no webhooks, so you ask again.
+- It doesn't share the rate limit between servers. See [Rate limit](#rate-limit).
 
 > This package isn't made or endorsed by bexio AG.
 
@@ -54,6 +84,19 @@ Then check the connection:
 ```sh
 laravel bexio:check
 ```
+
+```
+Connected to Meyer AG.
+```
+
+With a token that has expired, it prints this and exits with `1`:
+
+```
+bexio answered GET /2.0/company_profile with status 401: Unauthorized
+A personal access token lasts 60 days. Create a new one on https://developer.bexio.com/pat.
+```
+
+In production, run the binary you built with the same argument: `./app bexio:check`.
 
 A personal access token has access to everything in your company and lasts 60 days. It is meant for your own company. For an application that other bexio customers connect to, use [OAuth](#oauth).
 
@@ -92,11 +135,15 @@ let page = bexio
     .await?;
 ```
 
-`list_all` asks page after page until it has everything:
+`list_all` asks page after page, 500 at a time, until it has everything:
 
 ```rust
 let everyone = bexio.contacts().list_all(&Default::default()).await?;
+
+println!("{} contacts", everyone.len());   // 1834 contacts, from four requests
 ```
+
+Both return a `Vec` of the part's type, here `Vec<bexio::api::contacts::Contact>`.
 
 ### Search
 
@@ -111,11 +158,11 @@ let search = Search::new()
 let invoices = bexio.invoices().search_all(&search, &Default::default()).await?;
 ```
 
-A result matches every criterion. There are `equal`, `not_equal`, `greater_than`, `greater_or_equal`, `less_than`, `less_or_equal`, `like`, `not_like`, `is_null`, `not_null`, `one_of`, and `none_of`. Each operation's documentation at [docs.bexio.com](https://docs.bexio.com) names the fields it can search.
+These are the invoices of contact 14 that are valid from 2026 on and pending or paid. A result matches every criterion. There are `equal`, `not_equal`, `greater_than`, `greater_or_equal`, `less_than`, `less_or_equal`, `like`, `not_like`, `is_null`, `not_null`, `one_of`, and `none_of`. Each operation's documentation at [docs.bexio.com](https://docs.bexio.com) names the fields it can search.
 
 ### Creating and changing
 
-What you send has its own type. `new` takes what bexio requires, and the rest are fields:
+What you send has its own type. Where bexio requires fields, the type usually has a `new` that takes exactly those, and the rest are fields:
 
 ```rust
 use bexio::api::contacts::ContactInput;
@@ -125,7 +172,37 @@ contact.mail = Some("info@meyer.example".to_owned());
 contact.city = Some("Bern".to_owned());
 
 let created = bexio.contacts().create(&contact).await?;
+
+created.id;   // Some(1835): the contact as bexio stored it
 ```
+
+Types whose fields are all optional have no `new`, and neither do `BillInput`, `BillUpdate`, and `OutgoingPaymentInput`, which have many required fields. Write those as a struct with `..Default::default()`. An invoice starts from its default, and its positions are JSON, since bexio has several kinds of them:
+
+```rust
+use bexio::api::invoices::InvoiceInput;
+use serde_json::json;
+
+let invoice = bexio
+    .invoices()
+    .create(&InvoiceInput {
+        contact_id: created.id,
+        user_id: Some(1),
+        title: Some("Website, December 2026".to_owned()),
+        positions: Some(vec![json!({
+            "type": "KbPositionCustom",
+            "text": "Design and development",
+            "amount": "12.5",
+            "unit_price": "140.00",
+            "tax_id": 16,
+        })]),
+        ..Default::default()
+    })
+    .await?;
+
+invoice.total;   // Some("1891.750000") when tax 16 is 8.1 %: amounts come back as text
+```
+
+The IDs of users, taxes, accounts, and units are your company's own. Read them with `bexio.taxes().list_all(&Default::default())` and its siblings.
 
 Fields you leave at `None` aren't sent, so bexio keeps what it has. Deleting in bexio is permanent.
 
@@ -146,7 +223,7 @@ bexio sends a document's PDF as base64 text:
 
 ```rust
 let pdf = bexio.invoices().show_pdf(42, &Default::default()).await?;
-let bytes = pdf.content.as_deref().and_then(bexio::base64::decode);
+let bytes = pdf.content.as_deref().and_then(bexio::base64::decode);   // Option<Vec<u8>>, starting with %PDF
 ```
 
 Files are uploaded with their name and contents, and downloaded as bytes:
@@ -163,10 +240,14 @@ let bytes = bexio.files().download(12).await?;
 When bexio adds an operation before this package has it, call it by path:
 
 ```rust
-let answer: serde_json::Value = bexio.get("/3.0/something/new", &[]).await?;
+let answer: serde_json::Value = bexio
+    .get("/3.0/something/new", &[("page".to_owned(), "2".to_owned())])
+    .await?;
+
+answer["anything"].as_str();   // plain JSON, read by key
 ```
 
-There are `get`, `post`, `put`, `patch`, and `delete`.
+There are `get`, `post`, `put`, `patch`, and `delete`. They wait for the rate limit and return the same errors as the typed methods.
 
 ## Errors
 
@@ -184,10 +265,12 @@ match bexio.contacts().show(id, &Default::default()).await {
 | | |
 | --- | --- |
 | `is_not_found()` | `404`: it doesn't exist |
-| `is_invalid()` | `400` or `422`: bexio refused what was sent; `ApiError::body` says why |
+| `is_invalid()` | `400` or `422`: bexio refused what was sent; `ApiError::body` holds its answer |
 | `is_unauthorized()` | `401`: the token is wrong or has expired |
 | `is_forbidden()` | `403`: the token lacks a scope, or the user a right |
 | `is_rate_limited()` | `429`: the limit is used up for longer than the request may wait |
+
+An error prints as a sentence, such as `bexio answered POST /2.0/contact with status 422: Could not save the entity`. In a handler that returns `laravel::Result`, `?` passes it on.
 
 `Error::Decode` means bexio answered with something its documentation doesn't describe and the lenient reading couldn't handle. Please open an issue with the operation's name; meanwhile `bexio.get` reads the answer as plain JSON.
 
@@ -246,7 +329,7 @@ Call the API with their token:
 let bexio = bexio::Bexio::with_token(&access_token);
 ```
 
-An access token lasts a few minutes. When a call fails with `is_unauthorized()`, get a new one, and store the new refresh token too, since it changes each time:
+An access token expires after `tokens.expires_in` seconds. When a call fails with `is_unauthorized()`, get a new one, and store the new refresh token too, since it changes each time:
 
 ```rust
 let tokens = bexio::oauth::refresh(&refresh_token).await?;
@@ -335,7 +418,7 @@ The client, the rate limit, the cache, the search, and OAuth are written by hand
 
 - The types follow bexio's documentation, which is not always what bexio sends. The lenient reading covers the differences known so far.
 - Amounts are text where bexio documents text, with up to six decimals. Parse them as decimals.
-- bexio's API has no credit notes and no webhooks.
+- The package has no methods for credit notes and none for webhooks. bexio's API description names paths for credit notes, but documents no operation on them, and it has no webhooks at all.
 - The waiting for the rate limit is per process and connection. Several servers share the company's limit without knowing of each other, and then rely on the one retry.
 
 ## License
