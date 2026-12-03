@@ -282,6 +282,8 @@ The tools are off until you set `BEXIO_MCP=true`: your bexio holds your customer
 | `bexio_search` | Searches, with criteria |
 | `bexio_write` | Creates, changes, and deletes. Only with `MCP_ALLOW_WRITES=true`. |
 
+A caller with a token of its own (`MCP_TOKENS`) needs an ability for these tools: `bexio.read` for `bexio_operations`, `bexio_get`, `bexio_search`; `bexio.write` for `bexio_write`. The owner of `MCP_TOKEN` and `mcp:serve` at the terminal may call them all.
+
 The tools use `BEXIO_TOKEN` and only send what bexio documents. Lists are cut to 50 results unless the agent asks for more. An agent that reads your bexio reads your customers and your books: think about who can reach the server before you set `MCP_TOKEN`, and about what you allow before you allow writing.
 
 `mcp:install` also writes a [skill](skills/bexio/SKILL.md) that tells coding agents how to use this package.

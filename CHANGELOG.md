@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- The tools for agents need an ability from callers with a token of their own: `bexio.read` for `bexio_operations`, `bexio_get`, `bexio_search`; `bexio.write` for `bexio_write`. Nothing changes for `MCP_TOKEN` and for `mcp:serve`.
+- Needs MCP for Laravel Rust 1.2.
+
 ## 1.0.1
 
 Security fixes from an audit of the package, and the first version numbered as stable.

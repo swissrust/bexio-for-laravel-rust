@@ -18,6 +18,7 @@ pub(crate) fn register() {
              bexio_search, or bexio_write.",
         )
         .optional_text("search", "Words to look for in the operation's name, path, and description, such as `invoice payment`.")
+        .requires("bexio.read")
         .handle(|arguments| async move { Ok(operations(arguments["search"].as_str().unwrap_or_default())) }),
     );
 
@@ -33,6 +34,7 @@ pub(crate) fn register() {
             json!({ "type": "object", "description": "Query parameters, such as `{\"limit\": 100, \"order_by\": \"id_desc\"}`." }),
             false,
         )
+        .requires("bexio.read")
         .handle(|arguments| async move {
             let path = arguments["path"].as_str().unwrap_or_default();
             known("GET", path)?;
@@ -75,6 +77,7 @@ pub(crate) fn register() {
             true,
         )
         .optional_number("limit", "How many results at most. 50 when left out.")
+        .requires("bexio.read")
         .handle(|arguments| async move {
             let path = arguments["path"].as_str().unwrap_or_default();
             // The tool is offered to agents that may only read, and a search is a POST. So the
@@ -111,6 +114,7 @@ pub(crate) fn register() {
         .text("path", "The path, with its IDs filled in, such as `/2.0/contact/12`.")
         .argument("body", json!({ "description": "The JSON body, for everything but DELETE." }), false)
         .writes()
+        .requires("bexio.write")
         .handle(|arguments| async move {
             let method = arguments["method"].as_str().unwrap_or_default();
             let path = arguments["path"].as_str().unwrap_or_default();
