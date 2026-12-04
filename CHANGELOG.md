@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0
+
+- Needs Laravel for Rust 0.2 and MCP for Laravel Rust 2. An application on Laravel for Rust 0.1 stays on version 1 of this package. Nothing else changes: no code or configuration of an application needs to be touched for this package.
+
 ## 1.1.0
 
 - The tools for agents need an ability from callers with a token of their own: `bexio.read` for `bexio_operations`, `bexio_get`, `bexio_search`; `bexio.write` for `bexio_write`. Nothing changes for `MCP_TOKEN` and for `mcp:serve`.
